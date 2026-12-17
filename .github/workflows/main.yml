@@ -203,6 +203,7 @@ jobs:
       tag: ${{ steps.create.outputs.tag }}
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
       REPO_OWNER: ${{ github.repository_owner }}
       REPO_NAME: ${{ github.event.repository.name }}
     steps:
@@ -599,6 +600,7 @@ jobs:
 
     # ==================== 环境变量 ====================
     env:
+      GH_REPO: ${{ github.repository }}
       REPO_OWNER: ${{ github.repository_owner }}
       REPO_NAME: ${{ github.event.repository.name }}
       GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -718,8 +720,23 @@ jobs:
           KSU_REF="${{ needs.resolve-ksu-ref.outputs.sha }}"
           KSU_URL="https://github.com/Baka-SU/BakaSU/commit/$KSU_REF"
 
+          BAKASU_TMP="${RUNNER_TEMP:-/tmp}/bakasu-ver"
+          rm -rf -- "$BAKASU_TMP"
+          KSU_VERSION="unknown"
+          if git clone --bare --filter=blob:none https://github.com/Baka-SU/BakaSU.git "$BAKASU_TMP" 2>/dev/null; then
+            if ! git -C "$BAKASU_TMP" cat-file -e "${KSU_REF}^{commit}" 2>/dev/null; then
+              git -C "$BAKASU_TMP" fetch origin "$KSU_REF" 2>/dev/null || true
+            fi
+            KSU_COMMIT_COUNT=$(git -C "$BAKASU_TMP" rev-list --count "$KSU_REF" 2>/dev/null || true)
+            if [[ "$KSU_COMMIT_COUNT" =~ ^[0-9]+$ ]]; then
+              KSU_VERSION=$((30000 + KSU_COMMIT_COUNT + 700))
+            fi
+            rm -rf -- "$BAKASU_TMP"
+          fi
+
           echo "KSU_REF=$KSU_REF" >> "$GITHUB_ENV"
           echo "KSU_URL=$KSU_URL" >> "$GITHUB_ENV"
+          echo "KSU_VERSION=$KSU_VERSION" >> "$GITHUB_ENV"
 
       - name: 获取 SUSFS 提交信息
         if: inputs.clean_build != true && inputs.disable_bakasu != true
@@ -807,7 +824,7 @@ jobs:
 
           | 组件 / Component | 状态 / Status |
           |:---|:---|
-          | ${{ env.KSU_NAME }} | ${{ env.BRANCH_INFO }} |
+          | ${{ env.KSU_NAME }} | ${{ env.KSU_VERSION }} ${{ env.BRANCH_INFO }} |
           | SUSFS | ${{ env.SUSFS_STATUS }} |
           | BBG 安全补丁 | ${{ env.BBG_STATUS }} |
           | LZ4KD & ONEPLUS_LZ4K | ${{ env.LZ4_STATUS }} |
@@ -875,7 +892,7 @@ jobs:
           <details>
           <summary>🔗 提交信息 / Commit Info</summary>
 
-          **KernelSU (BakaSU)**: [${{ env.KSU_REF }}](${{ env.KSU_URL }})
+          **KernelSU (BakaSU)**: `${{ env.KSU_VERSION }}` ([${{ env.KSU_REF }}](${{ env.KSU_URL }}))
 
           **SUSFS4KSU**:
           - gki-android12-5.10: [${{ env.COMMIT_HASH_gki_android12_5_10 }}](${{ env.COMMIT_URL_gki_android12_5_10 }})
