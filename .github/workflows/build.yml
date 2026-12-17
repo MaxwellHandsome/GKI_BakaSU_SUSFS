@@ -106,6 +106,14 @@ on:
         required: false
         type: string
         default: ""
+      release_title:
+        required: false
+        type: string
+        default: ""
+      release_body_b64:
+        required: false
+        type: string
+        default: ""
 
 jobs:
   build-kernel:
@@ -1879,6 +1887,8 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
           RELEASE_TAG: ${{ inputs.release_tag }}
+          RELEASE_TITLE: ${{ inputs.release_title }}
+          RELEASE_BODY_B64: ${{ inputs.release_body_b64 }}
         run: |
           set -euo pipefail
           shopt -s nullglob
@@ -1887,6 +1897,48 @@ jobs:
             echo "::error::未找到可上传的构建产物。"
             exit 1
           fi
+
+          if ! gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            if gh api "repos/$GITHUB_REPOSITORY/git/refs" -X POST \
+              -f "ref=refs/tags/$RELEASE_TAG" \
+              -f "sha=$GITHUB_SHA" >/dev/null 2>&1; then
+              echo "首个构建产物就绪，创建草稿 Release: $RELEASE_TAG"
+              NOTES_FILE="${RUNNER_TEMP:-/tmp}/release_body_${RELEASE_TAG}.md"
+              if [ -n "$RELEASE_BODY_B64" ]; then
+                printf '%s' "$RELEASE_BODY_B64" | base64 -d | gunzip > "$NOTES_FILE"
+              else
+                : > "$NOTES_FILE"
+              fi
+              TITLE="${RELEASE_TITLE:-GKI Kernel Build ($RELEASE_TAG)}"
+              for attempt in 1 2 3; do
+                if gh release create "$RELEASE_TAG" \
+                  --title "$TITLE" \
+                  --notes-file "$NOTES_FILE" \
+                  --target "$GITHUB_SHA" \
+                  --draft; then
+                  break
+                fi
+                if [ "$attempt" -eq 3 ]; then
+                  echo "::error::创建草稿 Release 失败: $RELEASE_TAG"
+                  exit 1
+                fi
+                sleep 3
+              done
+            else
+              echo "等待其他构建任务创建草稿 Release: $RELEASE_TAG..."
+              for wait_attempt in $(seq 1 15); do
+                if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+                  break
+                fi
+                if [ "$wait_attempt" -eq 15 ]; then
+                  echo "::error::等待草稿 Release 创建超时: $RELEASE_TAG"
+                  exit 1
+                fi
+                sleep 3
+              done
+            fi
+          fi
+
           for file in "${files[@]}"; do
             [ -f "$file" ] || continue
             echo "直接上传 $file 到 Release $RELEASE_TAG..."

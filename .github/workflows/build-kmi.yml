@@ -90,6 +90,14 @@ on:
         required: false
         type: string
         default: ""
+      release_title:
+        required: false
+        type: string
+        default: ""
+      release_body_b64:
+        required: false
+        type: string
+        default: ""
 
 jobs:
   prepare-matrix:
@@ -131,3 +139,5 @@ jobs:
       apply_custom_patches: ${{ inputs.apply_custom_patches || false }}
       disable_werror: ${{ inputs.disable_werror || false }}
       release_tag: ${{ inputs.release_tag || '' }}
+      release_title: ${{ inputs.release_title || '' }}
+      release_body_b64: ${{ inputs.release_body_b64 || '' }}
