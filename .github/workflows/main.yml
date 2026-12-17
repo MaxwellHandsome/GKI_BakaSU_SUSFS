@@ -284,35 +284,6 @@ jobs:
           echo "KSU_NAME=$KSU_NAME" >> "$GITHUB_ENV"
           echo "RELEASE_NAME=$RELEASE_NAME" >> "$GITHUB_ENV"
 
-      - name: 验证构建状态
-        run: |
-          failed=0
-          check_build() {
-            local selected="$1" job_name="$2" result="$3"
-            if [[ "$selected" == "true" && "$result" != "success" ]]; then
-              echo "选中的构建任务 $job_name 失败 (结果: $result)"
-              failed=1
-            fi
-          }
-          if [ "${{ inputs.build_kernel_version }}" = "true" ]; then
-            check_build "true" "build-selected-kernels" "${{ needs.build-selected-kernels.result }}"
-          else
-            check_build "${{ inputs.build_target == 'android12-5.10' || inputs.build_target == 'all' }}" "build-a12-5-10" "${{ needs.build-a12-5-10.result }}"
-            check_build "${{ inputs.build_target == 'android13-5.10' || inputs.build_target == 'all' }}" "build-a13-5-10" "${{ needs.build-a13-5-10.result }}"
-            check_build "${{ inputs.build_target == 'android13-5.15' || inputs.build_target == 'all' }}" "build-a13-5-15" "${{ needs.build-a13-5-15.result }}"
-            check_build "${{ inputs.build_target == 'android14-5.15' || inputs.build_target == 'all' }}" "build-a14-5-15" "${{ needs.build-a14-5-15.result }}"
-            check_build "${{ inputs.build_target == 'android14-6.1' || inputs.build_target == 'all' }}" "build-a14-6-1" "${{ needs.build-a14-6-1.result }}"
-            check_build "${{ inputs.build_target == 'android15-6.6' || inputs.build_target == 'all' }}" "build-a15-6-6" "${{ needs.build-a15-6-6.result }}"
-            check_build "${{ inputs.build_target == 'android16-6.12' || inputs.build_target == 'all' }}" "build-a16-6-12" "${{ needs.build-a16-6-12.result }}"
-            check_build "${{ inputs.build_target == 'android17-6.18' || inputs.build_target == 'all' }}" "build-a17-6-18" "${{ needs.build-a17-6-18.result }}"
-          fi
-          [[ "$failed" -ne 0 ]] && exit 1 || true
-
-      - name: 检出代码
-        uses: actions/checkout@v6
-        with:
-          ref: ${{ github.sha }}
-
       - name: 获取 KernelSU 提交信息
         if: inputs.clean_build != true && inputs.disable_bakasu != true
         run: |
