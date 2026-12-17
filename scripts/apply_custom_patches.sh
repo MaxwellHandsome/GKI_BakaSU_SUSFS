@@ -192,6 +192,10 @@ version_le() {
   [[ "$first_version" == "$1" ]]
 }
 
+version_lt() {
+  ! version_le "$2" "$1"
+}
+
 version_ranges_overlap() {
   local min_a="$1"
   local max_a="$2"
@@ -199,12 +203,12 @@ version_ranges_overlap() {
   local max_b="$4"
 
   if [[ "$max_a" != "all" && "$min_b" != "all" ]] &&
-     ! version_le "$min_b" "$max_a"; then
+     ! version_lt "$min_b" "$max_a"; then
     return 1
   fi
 
   if [[ "$max_b" != "all" && "$min_a" != "all" ]] &&
-     ! version_le "$min_a" "$max_b"; then
+     ! version_lt "$min_a" "$max_b"; then
     return 1
   fi
 
@@ -244,8 +248,8 @@ for PATCH_FILE in "${PATCH_FILES[@]}"; do
       exit 1
     fi
 
-    if ! version_le "$MIN_VERSION" "$MAX_VERSION"; then
-      echo "::error::补丁最低版本高于最高版本: $PATCH_NAME" >&2
+    if ! version_lt "$MIN_VERSION" "$MAX_VERSION"; then
+      echo "::error::补丁最低版本必须低于最高版本: $PATCH_NAME" >&2
       exit 1
     fi
   fi
@@ -308,7 +312,7 @@ log_patch_failure() {
   echo "补丁文件 SHA256: $(sha256sum "$PATCH_FILE" | awk '{print $1}')"
   echo "补丁文件大小: $(wc -c < "$PATCH_FILE" | tr -d ' ') bytes"
   echo "当前内核版本: $CURRENT_VERSION"
-  echo "补丁适用范围: $MIN_VERSION <= currentVer <= $MAX_VERSION"
+  echo "补丁适用范围: $MIN_VERSION <= currentVer < $MAX_VERSION"
   echo "失败阶段: $failure_phase"
   echo "失败命令: $failure_command"
   echo "命令退出码: $failure_status"
@@ -374,10 +378,10 @@ for index in "${!PATCH_FILES[@]}"; do
 
   if [[ "$MIN_VERSION" != "all" ]] &&
      { ! version_le "$MIN_VERSION" "$CURRENT_VERSION" ||
-       ! version_le "$CURRENT_VERSION" "$MAX_VERSION"; }; then
+       ! version_lt "$CURRENT_VERSION" "$MAX_VERSION"; }; then
     echo "::group::跳过自定义补丁: $PATCH_NAME"
     echo "当前内核版本: $CURRENT_VERSION"
-    echo "补丁适用范围: $MIN_VERSION <= currentVer <= $MAX_VERSION"
+    echo "补丁适用范围: $MIN_VERSION <= currentVer < $MAX_VERSION"
     echo "跳过原因: 当前内核版本不在补丁适用范围内。"
     echo "======================================================================"
     echo "::endgroup::"
@@ -412,7 +416,7 @@ for index in "${!PATCH_FILES[@]}"; do
   echo "::group::✔ 应用自定义补丁: $PATCH_NAME"
   echo "顺序号: $SEQUENCE"
   echo "当前内核版本: $CURRENT_VERSION"
-  echo "补丁适用范围: $MIN_VERSION <= currentVer <= $MAX_VERSION"
+  echo "补丁适用范围: $MIN_VERSION <= currentVer < $MAX_VERSION"
 
   if PATCH_NUMSTAT="$(git apply --numstat "$PATCH_FILE" 2>&1)"; then
     :

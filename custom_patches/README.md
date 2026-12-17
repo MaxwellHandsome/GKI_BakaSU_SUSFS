@@ -29,7 +29,7 @@
 
 ### 内核版本范围
 
-- 最低版本和最高版本都包含在适用范围内，即 `minVer <= currentVer <= maxVer`。
+- 适用范围包含最低版本、不包含最高版本，即 `minVer <= currentVer < maxVer`。
 - 不限制内核版本时，最低版本和最高版本必须同时填写 `all`，例如 `0004-all-all-custom-fix.patch`。
 - 两个版本字段必须同时使用具体版本，或者同时使用 `all`。
 - 当前内核版本从本次构建的 `common/Makefile` 中读取 `VERSION`、`PATCHLEVEL` 和 `SUBLEVEL`。
