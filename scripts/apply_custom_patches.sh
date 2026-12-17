@@ -195,6 +195,19 @@ for idx in "${!PATCH_FILES[@]}"; do
   else
     FAILED_COUNT=$((FAILED_COUNT + 1))
     echo "::endgroup::"
+    echo "::group::补丁应用失败：输出涉及的源码文件"
+    PATCH_NUMSTAT="$(git apply --numstat "$PATCH_FILE")"
+    while IFS=$'\t' read -r added deleted relative_path; do
+      [[ -n "$relative_path" ]] || continue
+      echo "===== 源码文件开始：$relative_path ====="
+      if [[ -f "$relative_path" ]]; then
+        nl -ba -- "$relative_path"
+      else
+        echo "::warning::源码文件不存在，无法打印：$relative_path"
+      fi
+      echo "===== 源码文件结束：$relative_path ====="
+    done <<< "$PATCH_NUMSTAT"
+    echo "::endgroup::"
     if [[ "$SKIP_FAILED_CUSTOM_PATCHES" == "true" ]]; then
       echo "::warning::已跳过失败补丁: $PATCH_NAME"
     else
