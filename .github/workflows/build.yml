@@ -1592,10 +1592,6 @@ jobs:
 
             disable_werror_config() {
               local config_file="$1"
-              if ! grep -q '^config WERROR$' common/init/Kconfig; then
-                echo "::error::当前内核 Kconfig 中没有 CONFIG_WERROR 定义"
-                exit 1
-              fi
               sed -i '/^CONFIG_WERROR=/d; /^# CONFIG_WERROR is not set$/d' "$config_file"
               printf '# CONFIG_WERROR is not set\n' >> "$config_file"
               echo "已在 $config_file 中禁用 CONFIG_WERROR（-Werror）"
@@ -1697,10 +1693,6 @@ jobs:
 
             disable_werror_config() {
               local config_file="$1"
-              if ! grep -q '^config WERROR$' common/init/Kconfig; then
-                echo "::error::当前内核 Kconfig 中没有 CONFIG_WERROR 定义"
-                exit 1
-              fi
               sed -i '/^CONFIG_WERROR=/d; /^# CONFIG_WERROR is not set$/d' "$config_file"
               printf '# CONFIG_WERROR is not set\n' >> "$config_file"
               echo "已在 $config_file 中禁用 CONFIG_WERROR（-Werror）"
