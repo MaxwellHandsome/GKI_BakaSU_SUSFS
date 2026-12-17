@@ -895,6 +895,69 @@ jobs:
           📂 点击下方 **Assets** 展开下载 / Click **Assets** below to download
           EOF
 
+      - name: 追加运行参数到发布说明
+        env:
+          INPUT_CHANGE_LOG: ${{ inputs.change_log }}
+          INPUT_KERNEL_VERSION_FILTER: ${{ inputs.kernel_version_filter }}
+          INPUT_VERSION: ${{ inputs.version }}
+          INPUT_BUILD_TIME: ${{ inputs.build_time }}
+          INPUT_KERNELSU_BRANCH: ${{ inputs.kernelsu_branch }}
+          INPUT_CUSTOM_PATCH_SELECTION: ${{ inputs.custom_patch_selection }}
+        run: |
+          {
+            echo ""
+            echo "---"
+            echo ""
+            echo "<details open>"
+            echo "<summary>⚙️ 构建运行参数 / Workflow Dispatch Inputs</summary>"
+            echo ""
+            echo "#### 发布与通知配置"
+            echo "- \`release_type\`: \`${{ inputs.release_type }}\`"
+            if [ -n "$INPUT_CHANGE_LOG" ]; then
+              echo "- \`change_log\`:"
+              echo '```text'
+              printf '%s\n' "$INPUT_CHANGE_LOG"
+              echo '```'
+            else
+              echo "- \`change_log\`: (empty)"
+            fi
+            echo ""
+            echo "#### 版本与构建目标"
+            echo "- \`build_target\`: \`${{ inputs.build_target }}\`"
+            echo "- [${{ inputs.build_kernel_version && 'x' || ' ' }}] \`build_kernel_version\`"
+            echo "- \`kernel_version_filter\`: \`${INPUT_KERNEL_VERSION_FILTER:-"(empty)"}\`"
+            echo "- \`kernel_android_version\`: \`${{ inputs.kernel_android_version }}\`"
+            echo "- \`version\`: \`${INPUT_VERSION:-"(empty)"}\`"
+            echo "- \`build_time\`: \`${INPUT_BUILD_TIME:-"(empty)"}\`"
+            echo ""
+            echo "#### Root（BakaSU / SUSFS / Bypass）"
+            echo "- [${{ inputs.clean_build && 'x' || ' ' }}] \`clean_build\`"
+            echo "- [${{ inputs.disable_bakasu && 'x' || ' ' }}] \`disable_bakasu\`"
+            echo "- [${{ inputs.cancel_susfs && 'x' || ' ' }}] \`cancel_susfs\`"
+            echo "- [${{ inputs.build_bypass && 'x' || ' ' }}] \`build_bypass\`"
+            echo "- \`kernelsu_branch\`: \`${INPUT_KERNELSU_BRANCH:-"(empty)"}\`"
+            echo ""
+            echo "#### 安全（BBG / 自定义补丁）"
+            echo "- [${{ inputs.use_bbg && 'x' || ' ' }}] \`use_bbg\`"
+            echo "- [${{ inputs.apply_custom_patches && 'x' || ' ' }}] \`apply_custom_patches\`"
+            echo "- \`custom_patch_selection\`: \`${INPUT_CUSTOM_PATCH_SELECTION:-"(empty)"}\`"
+            echo "- [${{ inputs.apply_selected_patches && 'x' || ' ' }}] \`apply_selected_patches\`"
+            echo "- [${{ inputs.skip_failed_custom_patches && 'x' || ' ' }}] \`skip_failed_custom_patches\`"
+            echo ""
+            echo "#### 玩机模块（Droidspaces / NoMount / Re-Kernel）"
+            echo "- \`droidspaces\`: \`${{ inputs.droidspaces }}\`"
+            echo "- [${{ inputs.droidspaces_ntsync && 'x' || ' ' }}] \`droidspaces_ntsync\`"
+            echo "- [${{ inputs.use_nomount && 'x' || ' ' }}] \`use_nomount\`"
+            echo "- [${{ inputs.use_rekernel && 'x' || ' ' }}] \`use_rekernel\`"
+            echo ""
+            echo "#### 其他功能与编译选项"
+            echo "- [${{ inputs.use_zram && 'x' || ' ' }}] \`use_zram\`"
+            echo "- [${{ inputs.disable_werror && 'x' || ' ' }}] \`disable_werror\`"
+            echo "- [${{ inputs.supp_op && 'x' || ' ' }}] \`supp_op\`"
+            echo ""
+            echo "</details>"
+          } >> release_body.md
+
       - name: 生成版本标签
         run: |
           if [ "${{ inputs.release_type }}" = "Release" ]; then
