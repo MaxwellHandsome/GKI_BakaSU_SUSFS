@@ -315,7 +315,6 @@ jobs:
       apply_custom_patches: ${{ inputs.apply_custom_patches }}
       disable_werror: ${{ inputs.disable_werror }}
       release_tag: ${{ inputs.release_type == 'Release' && needs.prepare-release.outputs.tag || '' }}
-      release_tag: ${{ inputs.release_type == 'Release' && needs.prepare-release.outputs.tag || '' }}
 
   # ==================== Android 12 - 5.10 构建 ====================
   build-a12-5-10:
