@@ -1566,6 +1566,93 @@ jobs:
             fi
           fi
 
+      # ==================== 屏蔽原厂 system_server execmem 策略探测 ====================
+      - name: 屏蔽普通应用对 system_server execmem 的 selinuxfs 探测
+        if: inputs.clean_build != true
+        working-directory: ${{ env.KERNEL_ROOT }}
+        shell: bash
+        run: |
+          python3 - << 'EOF'
+          from pathlib import Path
+          import re
+          import sys
+
+          sfs_path = Path("common/security/selinux/selinuxfs.c")
+          if not sfs_path.exists():
+              print(f"::error::未找到文件 {sfs_path}", file=sys.stderr)
+              sys.exit(1)
+
+          text = sfs_path.read_text(encoding="utf-8")
+
+          if "__mask_ss_execmem" in text:
+              print("selinuxfs.c 已存在插桩，跳过重复修改")
+              sys.exit(0)
+
+          # 1. 确保包含 current_uid() 与 strstr() 所需头文件及 PROCESS__EXECMEM 兜底宏
+          required_headers = [
+              "#include <linux/cred.h>",
+              "#include <linux/uidgid.h>",
+              "#include <linux/string.h>",
+          ]
+          missing = [h for h in required_headers if h not in text]
+          if missing:
+              text, n_hdr = re.subn(
+                  r"(#include\s+<linux/[^>]+>)",
+                  "\\1\n" + "\n".join(missing),
+                  text,
+                  count=1,
+              )
+              if n_hdr != 1:
+                  print("::error::无法在 selinuxfs.c 头部注入 include", file=sys.stderr)
+                  sys.exit(1)
+
+          if "PROCESS__EXECMEM" not in text:
+              text, n_def = re.subn(
+                  r'(#include\s+"av_permissions\.h")',
+                  '\\1\n#ifndef PROCESS__EXECMEM\n#define PROCESS__EXECMEM 0x02000000U\n#endif',
+                  text,
+                  count=1,
+              )
+              if n_def != 1:
+                  text = "#ifndef PROCESS__EXECMEM\n#define PROCESS__EXECMEM 0x02000000U\n#endif\n" + text
+
+          # 2. 在 selinux_transaction_write 的 write_op[ino] 调用前后插桩
+          # 同时覆盖原生 sel_write_access 以及 BakaSU selinux_hide 接管后的 my_write_access
+          anchor = "rv = write_op[ino](file, data, size);"
+          if anchor not in text:
+              print(f"::error::在 {sfs_path} 中未找到锚点: {anchor}", file=sys.stderr)
+              sys.exit(1)
+
+          replacement = """{
+          \t\tbool __mask_ss_execmem = false;
+          \t\tif (ino == SEL_ACCESS && __kuid_val(current_uid()) >= 10000U) {
+          \t\t\tchar __sc[96], __tc[96];
+          \t\t\tu16 __tclass = 0;
+          \t\t\tif (sscanf(data, "%95s %95s %hu", __sc, __tc, &__tclass) == 3 &&
+          \t\t\t    __tclass == 2 &&
+          \t\t\t    strstr(__sc, ":system_server:") != NULL &&
+          \t\t\t    strstr(__tc, ":system_server:") != NULL)
+          \t\t\t\t__mask_ss_execmem = true;
+          \t\t}
+          \t\trv = write_op[ino](file, data, size);
+          \t\tif (__mask_ss_execmem && rv > 0) {
+          \t\t\tu32 __al, __de, __aa, __ad, __sq, __fl;
+          \t\t\tif (sscanf(data, "%x %x %x %x %u %x",
+          \t\t\t\t   &__al, &__de, &__aa, &__ad, &__sq, &__fl) == 6) {
+          \t\t\t\t__al &= ~(u32)PROCESS__EXECMEM;
+          \t\t\t\trv = scnprintf(data, SIMPLE_TRANSACTION_LIMIT,
+          \t\t\t\t\t       "%x %x %x %x %u %x",
+          \t\t\t\t\t       __al, __de, __aa, __ad, __sq, __fl);
+          \t\t\t}
+          \t\t}
+          \t}"""
+
+          text = text.replace(anchor, replacement, 1)
+          sfs_path.write_text(text, encoding="utf-8")
+          print(f"成功插桩 {sfs_path} (selinux_transaction_write)")
+          EOF
+
+
       # ==================== 编译普通内核 ====================
       # 使用重试机制编译普通内核，超时后自动重试
       - name: 构建普通内核
